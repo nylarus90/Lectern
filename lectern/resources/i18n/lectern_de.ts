@@ -4,6 +4,46 @@
 <context>
     <name>Lectern</name>
     <message>
+        <source>Comic information</source>
+        <translation>Comic-Informationen</translation>
+    </message>
+    <message>
+        <source>Comic information…</source>
+        <translation>Comic-Informationen…</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Titel</translation>
+    </message>
+    <message>
+        <source>Writers</source>
+        <translation>Verfasser</translation>
+    </message>
+    <message>
+        <source>Series</source>
+        <translation>Reihe</translation>
+    </message>
+    <message>
+        <source>Issue number</source>
+        <translation>Heftnummer</translation>
+    </message>
+    <message>
+        <source>Publisher</source>
+        <translation>Verlag</translation>
+    </message>
+    <message>
+        <source>Publication date</source>
+        <translation>Erscheinungsdatum</translation>
+    </message>
+    <message>
+        <source>Genres and tags</source>
+        <translation>Genres und Schlagwörter</translation>
+    </message>
+    <message>
+        <source>Description</source>
+        <translation>Beschreibung</translation>
+    </message>
+    <message>
         <location filename="../../app.py" line="95" />
         <source>The library could not be opened:
 

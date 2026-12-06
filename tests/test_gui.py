@@ -254,6 +254,49 @@ def test_comic_pages(app, window, samples):
     assert window.comic.current_page == 3
 
 
+def test_comic_info_menu_shows_embedded_metadata(app, window, tmp_path, monkeypatch):
+    import zipfile
+
+    from PySide6.QtWidgets import QPlainTextEdit
+
+    from lectern.ui.comic_info_dialog import ComicInfoDialog
+
+    path = tmp_path / "comic.cbz"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("page1.png", make_samples.PNG)
+        archive.writestr("ComicInfo.xml", """
+            <ComicInfo>
+                <Title>The Comic</Title><Writer>Jane Example</Writer>
+                <Series>The Series</Series><Number>03</Number>
+                <Summary>First line.&#10;Second line with &lt;b&gt;text&lt;/b&gt;.</Summary>
+                <Publisher>Test Press</Publisher><LanguageISO>de</LanguageISO>
+                <Year>2026</Year><Genre>Fantasy</Genre><Tags>Adventure</Tags>
+                <GTIN>9781234567890</GTIN>
+            </ComicInfo>
+        """)
+
+    shown = []
+
+    def inspect(dialog):
+        details = dialog.findChild(QPlainTextEdit)
+        assert details.isReadOnly()
+        shown.append(details.toPlainText())
+
+    monkeypatch.setattr(ComicInfoDialog, "exec", inspect)
+    assert not window.action_comic_info.isEnabled()
+    _open(app, window, str(path))
+    assert window.action_comic_info.isEnabled()
+    window.action_comic_info.trigger()
+    assert len(shown) == 1
+    displayed_values = {section.split("\n", 1)[1] for section in shown[0].split("\n\n")}
+    for value in ("The Comic", "Jane Example", "The Series", "03", "Test Press",
+                  "de", "2026", "Fantasy, Adventure", "9781234567890",
+                  "First line.\nSecond line with <b>text</b>."):
+        assert value in displayed_values
+    window.close_book()
+    assert not window.action_comic_info.isEnabled()
+
+
 def test_comic_zoom_commands_scale_the_page(app, window, samples):
     _open(app, window, samples["cbz"])
     before = window.comic._label.pixmap().size()

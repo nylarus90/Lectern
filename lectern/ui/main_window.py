@@ -35,6 +35,7 @@ from ..storage.db import Library
 from ..storage.settings import DEFAULTS, Settings
 from ..update import CHECK_INTERVAL_SECONDS, UpdateChecker, UpdateInfo
 from ..version import APP_NAME, __version__
+from .comic_info_dialog import ComicInfoDialog
 from .comic_view import ComicView
 from .licences_dialog import LicencesDialog
 from .loader import BookLoader
@@ -171,6 +172,9 @@ class MainWindow(QMainWindow):
         self.recent_menu.aboutToShow.connect(self._fill_recent_menu)
         file_menu.addMenu(self.recent_menu)
         file_menu.addSeparator()
+        self.action_comic_info = _action(self, tr("Comic information…"), None,
+                                         self.show_comic_info)
+        file_menu.addAction(self.action_comic_info)
         self.action_close_book = _action(self, tr("Close book"), QKeySequence.Close,
                                          self.close_book)
         file_menu.addAction(self.action_close_book)
@@ -1119,6 +1123,12 @@ class MainWindow(QMainWindow):
                 tr("Lectern could not check for updates.\n\n%s") % message,
             )
 
+    def show_comic_info(self) -> None:
+        if self.book is not None and self.book.kind is BookKind.COMIC:
+            dialog = ComicInfoDialog(self.book, self)
+            dialog.exec()
+            dialog.deleteLater()
+
     def show_about(self) -> None:
         QMessageBox.about(
             self, tr("About %s") % APP_NAME,
@@ -1140,6 +1150,7 @@ class MainWindow(QMainWindow):
         self.action_highlight.setEnabled(text_book)
         self.action_copy.setEnabled(text_book)
         self.action_export.setEnabled(has_book)
+        self.action_comic_info.setEnabled(self.book is not None and self.book.kind is BookKind.COMIC)
         self.action_next_match.setEnabled(bool(self._search_matches))
         self.action_previous_match.setEnabled(bool(self._search_matches))
 

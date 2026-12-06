@@ -23,7 +23,7 @@ associations you choose yourself.
 | **Kindle KF8** | `.azw3` `.azw` | Main flow, `kindle:embed:` images, combined MOBI/KF8 files |
 | **FictionBook** | `.fb2` `.fb2.zip` `.fbz` | Nested sections, poems, quotes, embedded images |
 | **PDF** | `.pdf` | Native rendering through Qt PDF, outline, full-text search, zoom |
-| **Comics** | `.cbz` `.cbt` `.cb7` `.cba` `.cbr` | Natural page ordering, fit modes |
+| **Comics** | `.cbz` `.cbt` `.cb7` `.cba` `.cbr` | Natural page ordering, fit modes; `ComicInfo.xml` metadata in CBZ archives |
 | **Text** | `.txt` `.log` | Encoding detection, automatic chapter detection |
 | **Markdown** | `.md` `.markdown` | CommonMark |
 | **HTML** | `.html` `.htm` `.xhtml` | With images from the neighbouring directory |

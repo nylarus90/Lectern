@@ -17,14 +17,25 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import xml.etree.ElementTree as ET
 import zipfile
 from typing import Callable
 
 from ..i18n import tr
-from .base import Book, BookKind, ExpansionBudget, LoadError, TocEntry, noop_progress
+from .base import (
+    Book,
+    BookKind,
+    ExpansionBudget,
+    LoadError,
+    Metadata,
+    TocEntry,
+    noop_progress,
+    parse_xml,
+)
 
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".avif", ".jxl"}
 _NUM_RE = re.compile(r"(\d+)")
+MAX_COMICINFO_BYTES = 1024 * 1024
 
 
 def natural_key(name: str) -> list:
@@ -45,19 +56,28 @@ def load(path: str, progress: Callable[[int, str], None] = noop_progress) -> Boo
     lowered = path.lower()
 
     if zipfile.is_zipfile(path):
-        entries = _from_zip(path, progress)
+        entries, comic_info = _from_zip(path, progress)
     elif tarfile.is_tarfile(path):
         entries = _from_tar(path, progress)
+        comic_info = None
     elif lowered.endswith((".cb7", ".7z")):
         entries = _from_sevenzip(path, progress)
+        comic_info = None
     else:
         entries = _from_rar(path, progress)
+        comic_info = None
 
     if not entries:
         raise LoadError(tr("The archive contains no images."))
 
     book = Book(path=path, kind=BookKind.COMIC)
     book.meta.title = os.path.splitext(os.path.basename(path))[0]
+    if comic_info is not None:
+        parsed = _comic_metadata(comic_info)
+        if parsed is not None:
+            if not parsed.title:
+                parsed.title = book.meta.title
+            book.meta = parsed
     for index, (_name, data) in enumerate(entries):
         key = "page_%05d" % index
         book.resources[key] = data
@@ -68,7 +88,46 @@ def load(path: str, progress: Callable[[int, str], None] = noop_progress) -> Boo
     return book
 
 
-def _from_zip(path: str, progress) -> list[tuple[str, bytes]]:
+def _comic_metadata(data: bytes) -> Metadata | None:
+    """Map ComicInfo fields onto the metadata shared by all book formats."""
+
+    try:
+        root = parse_xml(data)
+    except (ET.ParseError, LoadError, ValueError):
+        return None
+    if root.tag.rsplit("}", 1)[-1] != "ComicInfo":
+        return None
+
+    fields = {child.tag.rsplit("}", 1)[-1]: (child.text or "").strip()
+              for child in root}
+    meta = Metadata(
+        title=fields.get("Title", ""),
+        series=fields.get("Series", ""),
+        series_index=fields.get("Number", ""),
+        description=fields.get("Summary", ""),
+        publisher=fields.get("Publisher", ""),
+        language=fields.get("LanguageISO", ""),
+        identifier=fields.get("GTIN", ""),
+    )
+    meta.authors = [name.strip() for name in fields.get("Writer", "").split(",")
+                    if name.strip()]
+    meta.subjects = list(dict.fromkeys(
+        item.strip() for key in ("Genre", "Tags")
+        for item in fields.get(key, "").split(",") if item.strip()
+    ))
+    year = fields.get("Year", "")
+    if year.isdecimal() and len(year) == 4 and int(year) > 0:
+        parts = [year]
+        for key, maximum in (("Month", 12), ("Day", 31)):
+            value = fields.get(key, "")
+            if not value.isdecimal() or not 1 <= int(value) <= maximum:
+                break
+            parts.append(value.zfill(2))
+        meta.date = "-".join(parts)
+    return meta
+
+
+def _from_zip(path: str, progress) -> tuple[list[tuple[str, bytes]], bytes | None]:
     budget = ExpansionBudget()
     with zipfile.ZipFile(path) as archive:
         names = sorted((n for n in archive.namelist() if _is_image(n)), key=natural_key)
@@ -76,7 +135,23 @@ def _from_zip(path: str, progress) -> list[tuple[str, bytes]]:
         for index, name in enumerate(names):
             progress(10 + int(85 * index / max(1, len(names))), tr("Page %d") % (index + 1))
             out.append((name, budget.read_zip(archive, name)))
-        return out
+        info = next((entry for entry in archive.infolist()
+                     if entry.filename.replace("\\", "/").strip("/").lower()
+                     == "comicinfo.xml"), None)
+        if info is None:
+            info = next((entry for entry in archive.infolist()
+                         if entry.filename.replace("\\", "/").rstrip("/").split("/")[-1].lower()
+                         == "comicinfo.xml"), None)
+        comic_info = None
+        if info is not None and info.file_size <= MAX_COMICINFO_BYTES:
+            try:
+                with archive.open(info) as handle:
+                    data = handle.read(MAX_COMICINFO_BYTES + 1)
+                if len(data) <= MAX_COMICINFO_BYTES:
+                    comic_info = data
+            except (OSError, RuntimeError, zipfile.BadZipFile):
+                pass
+        return out, comic_info
 
 
 def _from_tar(path: str, progress) -> list[tuple[str, bytes]]:

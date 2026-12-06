@@ -23,7 +23,7 @@ für Windows wahlweise als **Installer** mit frei wählbaren Dateiverknüpfungen
 | **Kindle KF8** | `.azw3` `.azw` | Haupt-Flow, `kindle:embed:`-Bilder, kombinierte MOBI/KF8-Dateien |
 | **FictionBook** | `.fb2` `.fb2.zip` `.fbz` | Verschachtelte Abschnitte, Gedichte, Zitate, eingebettete Bilder |
 | **PDF** | `.pdf` | Natives Rendering über Qt PDF, Gliederung, Volltextsuche, Zoom |
-| **Comics** | `.cbz` `.cbt` `.cb7` `.cba` `.cbr` | Natürliche Seitensortierung, Anpassungsmodi |
+| **Comics** | `.cbz` `.cbt` `.cb7` `.cba` `.cbr` | Natürliche Seitensortierung, Anpassungsmodi; `ComicInfo.xml`-Metadaten in CBZ-Archiven |
 | **Text** | `.txt` `.log` | Kodierungserkennung, automatische Kapitelerkennung |
 | **Markdown** | `.md` `.markdown` | CommonMark |
 | **HTML** | `.html` `.htm` `.xhtml` | Mit Bildern aus dem Nachbarordner |

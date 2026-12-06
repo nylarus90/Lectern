@@ -1,5 +1,7 @@
 """Cross-format tests: detection, and the loaders without their own module."""
 
+import zipfile
+
 import pytest
 
 from lectern import formats
@@ -104,6 +106,48 @@ def test_cbz_pages_are_naturally_sorted(samples):
     assert book.kind is BookKind.COMIC
     assert len(book.images) == 3, "the .txt entry must be ignored"
     assert book.cover is not None
+
+
+def test_cbz_reads_comicinfo_metadata(tmp_path):
+    path = tmp_path / "dateiname.cbz"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("page1.png", make_samples.PNG)
+        archive.writestr("ComicInfo.xml", """<?xml version="1.0" encoding="utf-8"?>
+            <ComicInfo>
+              <Title>Ein Abenteuer</Title><Series>Die Reihe</Series><Number>03</Number>
+              <Writer>Ada Autorin, Bob Autor</Writer><Summary>Eine Geschichte</Summary>
+              <Publisher>Verlag</Publisher><LanguageISO>de</LanguageISO>
+              <Year>2024</Year><Month>9</Month><Day>7</Day>
+              <Genre>Abenteuer, Fantasy</Genre><Tags>Fantasy, Familie</Tags>
+              <GTIN>9781234567890</GTIN>
+            </ComicInfo>""")
+    book = comic.load(str(path))
+    assert book.display_title == "Ein Abenteuer"
+    assert book.meta.series == "Die Reihe"
+    assert book.meta.series_index == "03"
+    assert book.meta.authors == ["Ada Autorin", "Bob Autor"]
+    assert book.meta.description == "Eine Geschichte"
+    assert book.meta.publisher == "Verlag"
+    assert book.meta.language == "de"
+    assert book.meta.date == "2024-09-07"
+    assert book.meta.subjects == ["Abenteuer", "Fantasy", "Familie"]
+    assert book.meta.identifier == "9781234567890"
+    assert len(book.images) == 1
+
+
+@pytest.mark.parametrize("metadata", [
+    b"<ComicInfo><Title>broken",
+    b'<!DOCTYPE ComicInfo [<!ENTITY x "unsafe">]><ComicInfo><Title>&x;</Title></ComicInfo>',
+    b"x" * (comic.MAX_COMICINFO_BYTES + 1),
+], ids=["malformed", "entity", "oversized"])
+def test_cbz_bad_optional_comicinfo_keeps_pages_and_filename(tmp_path, metadata):
+    path = tmp_path / "dateiname.cbz"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("page1.png", make_samples.PNG)
+        archive.writestr("ComicInfo.xml", metadata)
+    book = comic.load(str(path))
+    assert book.display_title == "dateiname"
+    assert len(book.images) == 1
 
 
 def test_natural_sort_beats_lexicographic():
